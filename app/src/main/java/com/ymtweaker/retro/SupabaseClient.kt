@@ -4,9 +4,9 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 
-// GANTI dengan URL dan anon key proyek Supabase kamu (Project Settings > API).
-const val SUPABASE_URL = "GANTI_DENGAN_URL_KAMU"
-const val SUPABASE_ANON_KEY = "GANTI_DENGAN_ANON_KEY_KAMU"
+// Klien Supabase: Project URL + Publishable key (anon/public). Jangan pakai Secret/service_role.
+const val SUPABASE_URL = "https://qihxzazwdpvoaaujjlgp.supabase.co"
+const val SUPABASE_ANON_KEY = "sb_publishable_UP6o1lOVF3jxI7GIWozF_Q_MzaenzuQ"
 
 val supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY) {
     install(Auth)
