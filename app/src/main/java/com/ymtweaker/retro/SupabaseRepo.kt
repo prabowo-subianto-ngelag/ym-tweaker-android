@@ -11,20 +11,42 @@ class YMRepository {
     val sessionFlow: Flow<Boolean> = supabase.auth.sessionStatus
         .map { it is SessionStatus.Authenticated }
 
-    suspend fun signIn(userEmail: String, userPassword: String) {
+    private val usernameRegex = Regex("^[a-z0-9._]{3,20}$")
+
+    fun isValidUsername(username: String): Boolean =
+        usernameRegex.matches(username.trim().lowercase())
+
+    /** Supabase Auth tetap memakai email; email bersifat buatan dari username. */
+    private fun fakeEmail(username: String): String =
+        username.trim().lowercase() + "@ymtweaker.local"
+
+    suspend fun signIn(username: String, userPassword: String) {
         supabase.auth.signInWith(Email) {
-            email = userEmail
+            email = fakeEmail(username)
             password = userPassword
         }
     }
 
     /** Return true jika langsung login, false jika perlu konfirmasi email dulu. */
-    suspend fun signUp(userEmail: String, userPassword: String): Boolean {
+    suspend fun signUp(username: String, userPassword: String): Boolean {
+        val uname = username.trim().lowercase()
         supabase.auth.signUpWith(Email) {
-            email = userEmail
+            email = fakeEmail(uname)
             password = userPassword
         }
-        return supabase.auth.currentSessionOrNull() != null
+        val session = supabase.auth.currentSessionOrNull()
+        val user = supabase.auth.currentUserOrNull()
+        if (session != null && user != null) {
+            val existing = supabase.from("ymtweaker_profiles")
+                .select { filter { eq("id", user.id) } }
+                .decodeList<Profile>()
+            if (existing.isEmpty()) {
+                supabase.from("ymtweaker_profiles")
+                    .insert(Profile(id = user.id, username = uname))
+            }
+            return true
+        }
+        return false
     }
 
     suspend fun signOut() {

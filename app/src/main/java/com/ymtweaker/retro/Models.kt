@@ -30,3 +30,11 @@ data class NewTweakPreset(
     val config: TweakConfig,
     val is_public: Boolean = false
 )
+
+/** Profil akun: 1 baris per user Supabase, disimpan berdasarkan username. */
+@Serializable
+data class Profile(
+    val id: String,
+    val username: String,
+    val display_name: String? = null
+)

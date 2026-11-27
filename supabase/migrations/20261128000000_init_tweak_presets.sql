@@ -1,5 +1,36 @@
 -- Initial schema for YM Tweaker Retro.
--- Matches Models.kt: TweakPreset / NewTweakPreset / TweakConfig.
+-- Matches Models.kt: Profile / TweakPreset / NewTweakPreset / TweakConfig.
+
+-- Profil akun: login pakai username + password (tanpa email/HP di layar).
+-- Email di dalam Supabase Auth bersifat buatan: username@ymtweaker.local.
+create table if not exists public.ymtweaker_profiles (
+    id           uuid primary key references auth.users (id) on delete cascade,
+    username     text not null unique,
+    display_name text,
+    created_at   timestamptz not null default now(),
+    constraint ymtweaker_profiles_username_chk
+        check (username ~ '^[a-z0-9._]{3,20}$')
+);
+
+alter table public.ymtweaker_profiles enable row level security;
+
+drop policy if exists "Profiles: read own" on public.ymtweaker_profiles;
+create policy "Profiles: read own"
+    on public.ymtweaker_profiles
+    for select
+    using (auth.uid() = id);
+
+drop policy if exists "Profiles: insert own" on public.ymtweaker_profiles;
+create policy "Profiles: insert own"
+    on public.ymtweaker_profiles
+    for insert
+    with check (auth.uid() = id);
+
+drop policy if exists "Profiles: update own" on public.ymtweaker_profiles;
+create policy "Profiles: update own"
+    on public.ymtweaker_profiles
+    for update
+    using (auth.uid() = id);
 
 create table if not exists public.tweak_presets (
     id          bigint generated always as identity primary key,

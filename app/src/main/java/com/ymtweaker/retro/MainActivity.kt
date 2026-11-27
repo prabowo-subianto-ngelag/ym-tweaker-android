@@ -140,7 +140,7 @@ fun SplashScreen() {
 
 @Composable
 fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
-    var email by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -163,11 +163,17 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
+            value = username,
+            onValueChange = { username = it },
+            label = { Text("Username") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "Huruf kecil, angka, titik atau _ (3–20 karakter)",
+            fontSize = 12.sp,
+            color = Color.Gray,
+            modifier = Modifier.padding(top = 4.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
@@ -190,17 +196,26 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
                 loading = true
                 err = ""
                 info = ""
+                val uname = username.trim().lowercase()
                 scope.launch {
                     try {
+                        if (!repo.isValidUsername(uname)) {
+                            err = "Username tidak valid (huruf kecil, angka, titik, _; 3–20 karakter)"
+                            return@launch
+                        }
+                        if (pass.length < 4) {
+                            err = "Password minimal 4 karakter"
+                            return@launch
+                        }
                         if (isRegister) {
-                            val loggedIn = repo.signUp(email.trim(), pass)
+                            val loggedIn = repo.signUp(uname, pass)
                             if (loggedIn) onSuccess()
                             else {
-                                info = "Pendaftaran berhasil. Cek email untuk konfirmasi, lalu login."
+                                info = "Akun belum bisa masuk. Pastikan konfirmasi email dimatikan di Supabase."
                                 isRegister = false
                             }
                         } else {
-                            repo.signIn(email.trim(), pass)
+                            repo.signIn(uname, pass)
                             onSuccess()
                         }
                     } catch (ex: Exception) {

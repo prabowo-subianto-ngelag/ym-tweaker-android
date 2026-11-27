@@ -5,10 +5,16 @@
 Open the Supabase dashboard → your project → **SQL Editor**, paste the contents of
 `migrations/20261128000000_init_tweak_presets.sql`, and run it once.
 
-This creates the `tweak_presets` table and enables Row Level Security (RLS) so each
-user can only read/write their own presets.
+This creates the `ymtweaker_profiles` and `tweak_presets` tables and enables Row
+Level Security (RLS) so each user can only read/write their own data.
 
-## 2. Get app credentials
+## 2. Disable email confirmation
+
+Go to **Authentication → Providers → Email** and turn **Confirm email** off. The app
+logs in with username + password; Supabase Auth uses a synthetic internal email
+`username@ymtweaker.local`, so no confirmation email can arrive.
+
+## 3. Get app credentials
 
 Go to **Settings → API Keys** and copy:
 

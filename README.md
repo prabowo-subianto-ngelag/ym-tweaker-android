@@ -6,7 +6,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) bertema retro Yahoo! Messenger untuk
 
 ## Fitur
 
-- **Autentikasi** — daftar, masuk, dan keluar dengan email + password lewat Supabase Auth.
+- **Autentikasi** — daftar, masuk, dan keluar dengan **username + password** lewat Supabase Auth (tanpa email atau nomor HP di layar).
 - **Kelola preset** — daftar preset milik sendiri, tambah baru, dan hapus.
 - **Isi preset** — nama, deskripsi, sakelar konfigurasi, dan flag publik.
 - **Sakelar konfigurasi**
@@ -30,7 +30,7 @@ app/src/main/java/com/ymtweaker/retro/
 ├── MainActivity.kt    # UI: splash, login, dashboard, form preset
 ├── SupabaseClient.kt  # Inisialisasi klien Supabase (URL & key)
 ├── SupabaseRepo.kt    # Auth + operasi preset
-└── Models.kt          # TweakConfig, TweakPreset, NewTweakPreset
+└── Models.kt          # Profile, TweakConfig, TweakPreset, NewTweakPreset
 
 supabase/
 ├── README.md
@@ -42,16 +42,22 @@ supabase/
 1. Buat proyek di [Supabase](https://supabase.com/dashboard).
 2. Buka **SQL Editor**, jalankan isi file
    `supabase/migrations/20261128000000_init_tweak_presets.sql`.
-3. Di **Settings → API Keys**, salin **Project URL** dan **Publishable key**
+3. Buka **Authentication → Providers → Email**, matikan **Confirm email**.
+   Akun memakai email buatan `username@ymtweaker.local`, jadi email konfirmasi
+   tidak akan pernah terkirim.
+4. Di **Settings → API Keys**, salin **Project URL** dan **Publishable key**
    (anon/public), lalu isi di `app/src/main/java/com/ymtweaker/retro/SupabaseClient.kt`:
 
 ```kotlin
 const val SUPABASE_URL = "https://xxxxxxxx.supabase.co"
-const val SUPABASE_ANON_KEY = "eyJ..."
+const val SUPABASE_ANON_KEY = "sb_publishable_..."
 ```
 
-4. Pastikan **Row Level Security (RLS)** tetap aktif — policy di migrasi membatasi
-   tiap user hanya pada preset miliknya sendiri.
+5. Pastikan **Row Level Security (RLS)** tetap aktif — policy di migrasi membatasi
+   tiap user hanya pada data miliknya sendiri.
+
+**Aturan username:** 3–20 karakter, huruf kecil, angka, titik, atau `_`
+(contoh: `andi09`). Email tidak diminta dari pengguna; hanya dibuat secara internal.
 
 ## Build
 
@@ -67,4 +73,6 @@ const val SUPABASE_ANON_KEY = "eyJ..."
 
 ## Status
 
-- URL dan anon key masih berupa placeholder dan harus diganti sebelum aplikasi dipakai.
+- URL dan publishable key sudah diisi di `SupabaseClient.kt`.
+- Login memakai username + password; email hanya bersifat internal/buatan.
+- Migrasi SQL dan langkah matikan Confirm email masih perlu dijalankan di dashboard Supabase.
