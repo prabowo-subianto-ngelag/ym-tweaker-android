@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -56,10 +57,19 @@ val YmTextDark = Color(0xFF1A1A1A)
 
 /** Ubah exception teknis (yang memuat URL, token, header) jadi pesan singkat yang aman. */
 private fun friendlyError(ex: Throwable): String {
+    val rest = ex as? RestException
+    if (rest != null) {
+        val detail = (rest.description ?: rest.error).trim().ifEmpty { "tanpa detail" }
+        return when (rest.statusCode) {
+            401 -> "Sesi habis, silakan login ulang."
+            403 -> "Akses ditolak oleh aturan keamanan: $detail"
+            404 -> "Tabel belum dibuat di Supabase. Jalankan migrasi SQL dulu."
+            400 -> "Permintaan ditolak: $detail"
+            else -> "HTTP ${rest.statusCode}: $detail"
+        }
+    }
     val m = ex.message?.lowercase() ?: ""
     return when {
-        m.contains("404") -> "Tabel chat belum dibuat di Supabase. Jalankan migrasi SQL dulu."
-        m.contains("401") || m.contains("403") -> "Tidak diizinkan atau sesi habis. Coba login ulang."
         m.contains("invalid login") || m.contains("invalid credentials") -> "Username atau password salah."
         m.contains("network") || m.contains("connect") || m.contains("timeout") || m.contains("unknownhost") -> "Tidak bisa terhubung ke server. Cek koneksi internet."
         else -> "Terjadi kesalahan. Coba lagi."
