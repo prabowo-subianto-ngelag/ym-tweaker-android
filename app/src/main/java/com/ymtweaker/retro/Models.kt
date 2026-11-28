@@ -23,6 +23,7 @@ data class ChatGroup(
 /** Data untuk membuat percakapan baru (tanpa id/waktu yang diisi DB). */
 @Serializable
 data class NewChatGroup(
+    val id: String? = null,
     val name: String? = null,
     val type: String,
     val owner_id: String

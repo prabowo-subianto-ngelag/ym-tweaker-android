@@ -7,6 +7,7 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 class YMRepository {
     val sessionFlow: Flow<Boolean> = supabase.auth.sessionStatus
@@ -107,26 +108,26 @@ class YMRepository {
             val members = listMembers(g.id)
             if (members.any { it.user_id == otherUserId }) return g.id
         }
-        val created = supabase.from("chat_groups")
-            .insert(NewChatGroup(type = "dm", owner_id = uid)) { select() }
-            .decodeSingle<ChatGroup>()
-        supabase.from("group_members").insert(NewGroupMember(created.id, uid))
-        supabase.from("group_members").insert(NewGroupMember(created.id, otherUserId))
-        return created.id
+        val gid = UUID.randomUUID().toString()
+        supabase.from("chat_groups")
+            .insert(NewChatGroup(id = gid, type = "dm", owner_id = uid))
+        supabase.from("group_members").insert(NewGroupMember(gid, uid))
+        supabase.from("group_members").insert(NewGroupMember(gid, otherUserId))
+        return gid
     }
 
     /** Buat grup baru dengan anggota terpilih (uid pembuat sudah otomatis masuk). */
     suspend fun createGroup(name: String, memberUserIds: List<String>): String {
         val uid = getCurrentUserId() ?: error("Sesi habis, silakan login ulang")
-        val created = supabase.from("chat_groups")
-            .insert(NewChatGroup(name = name, type = "group", owner_id = uid)) { select() }
-            .decodeSingle<ChatGroup>()
-        supabase.from("group_members").insert(NewGroupMember(created.id, uid))
+        val gid = UUID.randomUUID().toString()
+        supabase.from("chat_groups")
+            .insert(NewChatGroup(id = gid, name = name, type = "group", owner_id = uid))
+        supabase.from("group_members").insert(NewGroupMember(gid, uid))
         memberUserIds.distinct().forEach { memberId ->
             if (memberId != uid) {
-                supabase.from("group_members").insert(NewGroupMember(created.id, memberId))
+                supabase.from("group_members").insert(NewGroupMember(gid, memberId))
             }
         }
-        return created.id
+        return gid
     }
 }

@@ -63,7 +63,8 @@ create policy profiles_update_own on public.ymtweaker_profiles
 drop policy if exists groups_read_members on public.chat_groups;
 create policy groups_read_members on public.chat_groups
     for select using (
-        exists (
+        auth.uid() = owner_id
+        or exists (
             select 1 from public.group_members m
             where m.group_id = chat_groups.id and m.user_id = auth.uid()
         )
