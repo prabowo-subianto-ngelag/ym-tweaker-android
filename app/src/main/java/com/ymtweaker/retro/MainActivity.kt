@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Card
 import androidx.compose.material.Checkbox
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.FloatingActionButton
@@ -31,16 +33,18 @@ import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
-import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -49,11 +53,22 @@ import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val YmPurple = Color(0xFF6B4499)
-val YmDarkGray = Color(0xFF2B2B2B)
-val YmLightGray = Color(0xFFE6E6E6)
-val YmBgCard = Color(0xFFF3F3F8)
+// Palet klasik Yahoo! Messenger era 2005.
+val YmPurple = Color(0xFF62469B)
+val YmTitleStart = Color(0xFF2B4C8C)
+val YmTitleEnd = Color(0xFF6E97D6)
+val YmCream = Color(0xFFF5F1E6)
+val YmWindowBg = Color(0xFFECE7D8)
+val YmPanel = Color.White
 val YmTextDark = Color(0xFF1A1A1A)
+val YmSubText = Color(0xFF6B6B6B)
+val YmOnline = Color(0xFF3CB043)
+val YmLink = Color(0xFF2A5DB0)
+val YmOutgoing = Color(0xFFD9E6F9)
+val YmBorder = Color(0xFFC9C2B0)
+
+private fun ymTitleBrush(): Brush =
+    Brush.linearGradient(listOf(YmTitleStart, YmTitleEnd))
 
 /** Ubah exception teknis (yang memuat URL, token, header) jadi pesan singkat yang aman. */
 private fun friendlyError(ex: Throwable): String {
@@ -93,8 +108,8 @@ fun YMTweakerTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colors = MaterialTheme.colors.copy(
             primary = YmPurple,
-            background = YmLightGray,
-            surface = Color.White
+            background = YmWindowBg,
+            surface = YmPanel
         ),
         content = content
     )
@@ -161,17 +176,100 @@ fun AppNavigator(repo: YMRepository) {
     }
 }
 
+// ----------------------------- Komponen klasik -----------------------------
+
+@Composable
+private fun YmAvatar(
+    name: String,
+    sizeDp: Int = 38,
+    online: Boolean = true
+) {
+    Box {
+        Box(
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(YmPurple),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                name.trim().firstOrNull()?.uppercase() ?: "?",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        }
+        if (online) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(11.dp)
+                    .clip(CircleShape)
+                    .background(YmOnline)
+                    .border(1.5.dp, YmPanel, CircleShape)
+            )
+        }
+    }
+}
+
+@Composable
+private fun YmTitleBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    onLogout: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ymTitleBrush())
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            if (subtitle != null) {
+                Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+            }
+        }
+        if (onLogout != null) {
+            IconButton(onClick = onLogout) {
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Keluar", tint = Color.White)
+            }
+        }
+    }
+}
+
+// ----------------------------- Splash -----------------------------
+
 @Composable
 fun SplashScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(YmDarkGray),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF3A2A63), YmPurple))),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Yahoo! Messenger", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Tweaker Retro", color = YmPurple, fontSize = 22.sp)
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Y!", color = YmPurple, fontWeight = FontWeight.Bold, fontSize = 34.sp)
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Text("Yahoo! Messenger", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Retro Edition", color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
             Spacer(modifier = Modifier.height(24.dp))
-            CircularProgressIndicator(color = YmPurple)
+            CircularProgressIndicator(color = Color.White)
         }
     }
 }
@@ -191,93 +289,113 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(YmWindowBg)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            if (isRegister) "Daftar Akun" else "Masuk",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = YmTextDark
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = username,
-            onValueChange = { username = it },
-            label = { Text("Username") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            "Huruf kecil, angka, titik atau _ (3–20 karakter)",
-            fontSize = 12.sp,
-            color = Color.Gray,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = pass,
-            onValueChange = { pass = it },
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (err.isNotBlank()) {
-            Text(err, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
-        }
-        if (info.isNotBlank()) {
-            Text(info, color = YmPurple, modifier = Modifier.padding(top = 8.dp))
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(
-            onClick = {
-                loading = true
-                err = ""
-                info = ""
-                val uname = username.trim().lowercase()
-                scope.launch {
-                    try {
-                        if (!repo.isValidUsername(uname)) {
-                            err = "Username tidak valid (huruf kecil, angka, titik, _; 3–20 karakter)"
-                            return@launch
-                        }
-                        if (pass.length < 6) {
-                            err = "Password minimal 6 karakter"
-                            return@launch
-                        }
-                        if (isRegister) {
-                            val loggedIn = repo.signUp(uname, pass)
-                            if (loggedIn) onSuccess()
-                            else {
-                                info = "Akun belum bisa masuk. Pastikan konfirmasi email dimatikan di Supabase."
-                                isRegister = false
-                            }
-                        } else {
-                            repo.signIn(uname, pass)
-                            onSuccess()
-                        }
-                    } catch (ex: Exception) {
-                        err = friendlyError(ex)
-                    } finally {
-                        loading = false
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(backgroundColor = YmPurple),
-            enabled = !loading
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(YmPanel)
+                .border(1.dp, YmBorder, RoundedCornerShape(10.dp))
         ) {
-            Text(if (isRegister) "Daftar" else "Login", color = Color.White)
-        }
-        TextButton(onClick = { isRegister = !isRegister }) {
-            Text(if (isRegister) "Sudah punya akun? Login" else "Belum punya akun? Daftar")
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ymTitleBrush())
+                    .padding(14.dp)
+            ) {
+                Text(
+                    if (isRegister) "Daftar Akun" else "Masuk",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            }
+            Column(modifier = Modifier.padding(20.dp)) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Yahoo! ID / Username") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Huruf kecil, angka, titik atau _ (3–20 karakter)",
+                    fontSize = 12.sp,
+                    color = YmSubText,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = pass,
+                    onValueChange = { pass = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (err.isNotBlank()) {
+                    Text(err, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+                }
+                if (info.isNotBlank()) {
+                    Text(info, color = YmPurple, modifier = Modifier.padding(top = 8.dp))
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = {
+                        loading = true
+                        err = ""
+                        info = ""
+                        val uname = username.trim().lowercase()
+                        scope.launch {
+                            try {
+                                if (!repo.isValidUsername(uname)) {
+                                    err = "Username tidak valid (huruf kecil, angka, titik, _; 3–20 karakter)"
+                                    return@launch
+                                }
+                                if (pass.length < 6) {
+                                    err = "Password minimal 6 karakter"
+                                    return@launch
+                                }
+                                if (isRegister) {
+                                    val loggedIn = repo.signUp(uname, pass)
+                                    if (loggedIn) onSuccess()
+                                    else {
+                                        info = "Akun belum bisa masuk. Pastikan konfirmasi email dimatikan di Supabase."
+                                        isRegister = false
+                                    }
+                                } else {
+                                    repo.signIn(uname, pass)
+                                    onSuccess()
+                                }
+                            } catch (ex: Exception) {
+                                err = friendlyError(ex)
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(backgroundColor = YmTitleStart),
+                    enabled = !loading
+                ) {
+                    Text(if (isRegister) "Daftar" else "Login", color = Color.White)
+                }
+                TextButton(onClick = { isRegister = !isRegister }) {
+                    Text(
+                        if (isRegister) "Sudah punya akun? Login" else "Belum punya akun? Daftar",
+                        color = YmLink
+                    )
+                }
+            }
         }
     }
 }
 
-// ----------------------------- Home -----------------------------
+// ----------------------------- Home (Buddy List) -----------------------------
 
 @Composable
 fun HomeScreen(
@@ -334,15 +452,11 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("YM Messenger", color = Color.White) },
-                backgroundColor = YmPurple,
-                actions = {
-                    IconButton(onClick = {
-                        scope.launch { runCatching { repo.signOut() } }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Keluar", tint = Color.White)
-                    }
+            YmTitleBar(
+                title = "Yahoo! Messenger",
+                subtitle = "Daftar teman Anda",
+                onLogout = {
+                    scope.launch { runCatching { repo.signOut() } }
                 }
             )
         },
@@ -358,31 +472,64 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .background(YmCream)
                 .verticalScroll(rememberScrollState())
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { tab = 0 }) { Text("Pesan", fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal) }
-                TextButton(onClick = { tab = 1 }) { Text("Pengguna", fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(YmWindowBg)
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(onClick = { tab = 0 }) {
+                    Text(
+                        "Pesan",
+                        fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal,
+                        color = if (tab == 0) YmPurple else YmSubText
+                    )
+                }
+                TextButton(onClick = { tab = 1 }) {
+                    Text(
+                        "Pengguna",
+                        fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal,
+                        color = if (tab == 1) YmPurple else YmSubText
+                    )
+                }
             }
-            if (err.isNotBlank()) Text(err, color = Color.Red)
+            if (err.isNotBlank()) {
+                Text(err, color = Color.Red, modifier = Modifier.padding(12.dp))
+            }
             if (loading) {
-                CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+                CircularProgressIndicator(
+                    color = YmPurple,
+                    modifier = Modifier.padding(top = 24.dp).align(Alignment.CenterHorizontally)
+                )
             } else if (tab == 0) {
                 if (groups.isEmpty()) {
-                    Text("Belum ada percakapan. Buka tab Pengguna untuk mulai chat.")
+                    Text(
+                        "Belum ada percakapan. Buka tab Pengguna untuk mulai chat.",
+                        color = YmSubText,
+                        modifier = Modifier.padding(16.dp)
+                    )
                 } else {
                     groups.forEach { group ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { openChat(group.id) }
-                                .padding(vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            YmAvatar(groupTitle(group))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(groupTitle(group), fontWeight = FontWeight.Bold)
-                                Text(if (group.type == "group") "Grup" else "Chat pribadi", fontSize = 13.sp, color = Color.Gray)
+                                Text(groupTitle(group), fontWeight = FontWeight.Bold, color = YmTextDark)
+                                Text(
+                                    if (group.type == "group") "Grup" else "Chat pribadi",
+                                    fontSize = 12.sp,
+                                    color = YmSubText
+                                )
                             }
                         }
                     }
@@ -393,9 +540,10 @@ fun HomeScreen(
                     onValueChange = { query = it },
                     label = { Text("Cari username") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
                 val q = query.trim().lowercase()
                 val others = users.filter {
                     it.id != selfId && (
@@ -405,7 +553,11 @@ fun HomeScreen(
                         )
                 }
                 if (others.isEmpty()) {
-                    Text(if (q.isEmpty()) "Belum ada pengguna lain." else "Tidak ada hasil untuk \"$query\".")
+                    Text(
+                        if (q.isEmpty()) "Belum ada pengguna lain." else "Tidak ada hasil untuk \"$query\".",
+                        color = YmSubText,
+                        modifier = Modifier.padding(16.dp)
+                    )
                 }
                 others.forEach { profile ->
                     Row(
@@ -421,12 +573,23 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                            .padding(vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        YmAvatar(profile.display_name ?: profile.username)
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(profile.display_name ?: profile.username, fontWeight = FontWeight.Bold)
-                            Text("@${profile.username}", fontSize = 13.sp, color = Color.Gray)
+                            Text(
+                                profile.display_name ?: profile.username,
+                                fontWeight = FontWeight.Bold,
+                                color = YmTextDark
+                            )
+                            Text(
+                                "@${profile.username}",
+                                fontSize = 12.sp,
+                                color = YmSubText,
+                                fontStyle = FontStyle.Italic
+                            )
                         }
                     }
                 }
@@ -479,24 +642,18 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
         group?.type == "group" -> group?.name ?: "Grup"
         else -> members.map { it.user_id }.filter { it != selfId }.firstOrNull()?.let { usernameOf(it) } ?: "Chat"
     }
+    val subtitle = if (group?.type == "group") "${members.size} anggota" else "Online"
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, color = Color.White) },
-                backgroundColor = YmPurple,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                    }
-                }
-            )
+            YmTitleBar(title = title, subtitle = subtitle, onBack = onBack)
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(YmCream)
                 .padding(12.dp)
         ) {
             Column(
@@ -505,16 +662,20 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState())
             ) {
                 if (loading) {
-                    CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+                    CircularProgressIndicator(
+                        color = YmPurple,
+                        modifier = Modifier.padding(top = 16.dp).align(Alignment.CenterHorizontally)
+                    )
                 } else if (messages.isEmpty()) {
-                    Text("Belum ada pesan. Kirim sapaan pertama!", color = Color.Gray)
+                    Text("Belum ada pesan. Kirim sapaan pertama!", color = YmSubText)
                 } else {
                     messages.forEach { msg ->
                         val mine = msg.sender_id == selfId
                         MessageBubble(
                             body = msg.body,
                             mine = mine,
-                            senderName = if (!mine && group?.type == "group") usernameOf(msg.sender_id) else null
+                            senderName = if (!mine && group?.type == "group") usernameOf(msg.sender_id) else null,
+                            time = msg.created_at
                         )
                     }
                 }
@@ -526,15 +687,15 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("Pesan") },
+                    label = { Text("Ketik pesan...") },
                     modifier = Modifier.weight(1f),
                     singleLine = false
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                IconButton(
+                Button(
                     onClick = {
                         val text = draft.trim()
-                        if (text.isEmpty()) return@IconButton
+                        if (text.isEmpty()) return@Button
                         scope.launch {
                             try {
                                 repo.sendMessage(groupId, text)
@@ -544,9 +705,12 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
                                 err = friendlyError(ex)
                             }
                         }
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = YmTitleStart)
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = "Kirim", tint = YmPurple)
+                    Icon(Icons.Default.Send, contentDescription = "Kirim", tint = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Kirim", color = Color.White)
                 }
             }
         }
@@ -554,7 +718,7 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun MessageBubble(body: String, mine: Boolean, senderName: String?) {
+fun MessageBubble(body: String, mine: Boolean, senderName: String?, time: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -563,17 +727,35 @@ fun MessageBubble(body: String, mine: Boolean, senderName: String?) {
     ) {
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (senderName != null) {
-                Text(senderName, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
-            }
-            Card(
-                backgroundColor = if (mine) YmPurple else YmBgCard,
-                shape = RoundedCornerShape(12.dp)
-            ) {
                 Text(
-                    body,
-                    color = if (mine) Color.White else YmTextDark,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    senderName,
+                    fontSize = 12.sp,
+                    color = YmLink,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (mine) YmOutgoing else YmPanel)
+                    .border(1.dp, YmBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Column {
+                    Text(
+                        body,
+                        color = YmTextDark
+                    )
+                    if (!time.isNullOrBlank() && time.length >= 16) {
+                        Text(
+                            time.substring(11, 16),
+                            fontSize = 10.sp,
+                            color = YmSubText,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -603,21 +785,14 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Buat Grup", color = Color.White) },
-                backgroundColor = YmPurple,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                    }
-                }
-            )
+            YmTitleBar(title = "Buat Grup", subtitle = "Pilih anggota", onBack = onBack)
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(YmCream)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
@@ -629,11 +804,14 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Pilih anggota", fontWeight = FontWeight.Bold)
+            Text("Pilih anggota", fontWeight = FontWeight.Bold, color = YmTextDark)
             if (loading) {
-                CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+                CircularProgressIndicator(
+                    color = YmPurple,
+                    modifier = Modifier.padding(top = 16.dp).align(Alignment.CenterHorizontally)
+                )
             } else if (users.isEmpty()) {
-                Text("Tidak ada pengguna lain yang bisa diundang.", color = Color.Gray)
+                Text("Tidak ada pengguna lain yang bisa diundang.", color = YmSubText)
             } else {
                 users.forEach { profile ->
                     val checked = selected.contains(profile.id)
@@ -653,8 +831,13 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
                             }
                         )
                         Column {
-                            Text(profile.display_name ?: profile.username)
-                            Text("@${profile.username}", fontSize = 13.sp, color = Color.Gray)
+                            Text(profile.display_name ?: profile.username, color = YmTextDark)
+                            Text(
+                                "@${profile.username}",
+                                fontSize = 12.sp,
+                                color = YmSubText,
+                                fontStyle = FontStyle.Italic
+                            )
                         }
                     }
                 }
@@ -677,7 +860,7 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(backgroundColor = YmPurple)
+                colors = ButtonDefaults.buttonColors(backgroundColor = YmTitleStart)
             ) {
                 Text("Buat Grup", color = Color.White)
             }
