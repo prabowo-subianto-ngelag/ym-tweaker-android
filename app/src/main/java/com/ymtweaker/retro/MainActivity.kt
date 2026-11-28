@@ -77,6 +77,7 @@ val YmBlue = Color(0xFF2565B8)
 val YmBlueDark = Color(0xFF1A4F96)
 val YmBlueLight = Color(0xFF6FB1F2)
 val YmTextBlue = Color(0xFF1F3F73)
+val YmTextDark = Color(0xFF1C2733)
 val YmBg = Color(0xFFE8F0FA)
 val YmPanel = Color.White
 val YmStroke = Color(0xFFB6C9E6)
