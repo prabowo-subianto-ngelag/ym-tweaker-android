@@ -50,6 +50,8 @@ data class Message(
     val group_id: String,
     val sender_id: String,
     val body: String,
+    val attachment_url: String? = null,
+    val attachment_type: String? = null,
     val created_at: String? = null
 )
 
@@ -57,5 +59,7 @@ data class Message(
 data class NewMessage(
     val group_id: String,
     val sender_id: String,
-    val body: String
+    val body: String,
+    val attachment_url: String? = null,
+    val attachment_type: String? = null
 )

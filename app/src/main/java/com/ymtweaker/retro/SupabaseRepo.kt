@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
+/** Penanda pesan Buzz: dirender khusus dengan animasi getar. */
+const val BUZZ_BODY = "__BUZZ__"
+
 class YMRepository {
     val sessionFlow: Flow<Boolean> = supabase.auth.sessionStatus
         .map { it is SessionStatus.Authenticated }
@@ -95,9 +98,40 @@ class YMRepository {
             }
             .decodeList<Message>()
 
-    suspend fun sendMessage(groupId: String, body: String) {
+    suspend fun sendMessage(
+        groupId: String,
+        body: String,
+        attachmentUrl: String? = null,
+        attachmentType: String? = null
+    ) {
         val uid = getCurrentUserId() ?: error("Sesi habis, silakan login ulang")
-        supabase.from("messages").insert(NewMessage(group_id = groupId, sender_id = uid, body = body))
+        supabase.from("messages").insert(
+            NewMessage(
+                group_id = groupId,
+                sender_id = uid,
+                body = body,
+                attachment_url = attachmentUrl,
+                attachment_type = attachmentType
+            )
+        )
+    }
+
+    /** Unggah gambar/video ke bucket chat-media; kembalikan (url publik, tipe: image|video). */
+    suspend fun uploadMedia(groupId: String, bytes: ByteArray, mimeType: String): Pair<String, String> {
+        val type = if (mimeType.startsWith("video/")) "video" else "image"
+        val ext = when {
+            mimeType == "image/png" -> "png"
+            mimeType == "image/gif" -> "gif"
+            mimeType == "image/webp" -> "webp"
+            mimeType.startsWith("image/") -> "jpg"
+            mimeType == "video/mp4" -> "mp4"
+            mimeType == "video/webm" -> "webm"
+            else -> "3gp"
+        }
+        val path = "$groupId/${UUID.randomUUID()}.$ext"
+        val bucket = supabase.storage.from("chat-media")
+        bucket.upload(path, bytes, upsert = true)
+        return bucket.publicUrl(path) to type
     }
 
     /** Cari DM dengan pengguna lain, buat kalau belum ada. Mengembalikan group id. */

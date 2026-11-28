@@ -29,11 +29,13 @@ create table if not exists public.group_members (
 );
 
 create table if not exists public.messages (
-    id         bigint generated always as identity primary key,
-    group_id   uuid not null references public.chat_groups (id) on delete cascade,
-    sender_id  uuid not null references auth.users (id) on delete cascade,
-    body       text not null,
-    created_at timestamptz not null default now()
+    id              bigint generated always as identity primary key,
+    group_id        uuid not null references public.chat_groups (id) on delete cascade,
+    sender_id       uuid not null references auth.users (id) on delete cascade,
+    body            text not null default '',
+    attachment_url  text,
+    attachment_type text,
+    created_at      timestamptz not null default now()
 );
 
 alter table public.ymtweaker_profiles enable row level security;
