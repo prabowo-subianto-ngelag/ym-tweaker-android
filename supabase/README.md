@@ -3,10 +3,11 @@
 ## 1. Create the table
 
 Open the Supabase dashboard → your project → **SQL Editor**, paste the contents of
-`migrations/20261128000000_init_tweak_presets.sql`, and run it once.
+`migrations/20261128000100_init_chat.sql`, and run it once.
 
-This creates the `ymtweaker_profiles` and `tweak_presets` tables and enables Row
-Level Security (RLS) so each user can only read/write their own data.
+This creates the `ymtweaker_profiles`, `chat_groups`, `group_members`, and
+`messages` tables and enables Row Level Security (RLS) so each user can only read
+and write conversations and messages they belong to.
 
 ## 2. Disable email confirmation
 

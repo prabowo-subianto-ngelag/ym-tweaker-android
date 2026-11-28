@@ -4,6 +4,7 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 import io.github.jan.supabase.gotrue.SessionStatus
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -55,20 +56,77 @@ class YMRepository {
 
     fun getCurrentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 
-    suspend fun fetchPresets(): List<TweakPreset> {
+    // ---------- Profil & pengguna ----------
+
+    suspend fun currentProfile(): Profile? {
+        val uid = getCurrentUserId() ?: return null
+        return supabase.from("ymtweaker_profiles")
+            .select { filter { eq("id", uid) } }
+            .decodeSingleOrNull<Profile>()
+    }
+
+    suspend fun listUsers(): List<Profile> =
+        supabase.from("ymtweaker_profiles").select {}.decodeList<Profile>()
+
+    // ---------- Percakapan ----------
+
+    suspend fun listMyGroups(): List<ChatGroup> {
         val uid = getCurrentUserId() ?: return emptyList()
-        return supabase.from("tweak_presets")
+        val myMemberships = supabase.from("group_members")
             .select { filter { eq("user_id", uid) } }
-            .decodeList<TweakPreset>()
+            .decodeList<GroupMember>()
+        val myGroupIds = myMemberships.map { it.group_id }.toSet()
+        if (myGroupIds.isEmpty()) return emptyList()
+        val all = supabase.from("chat_groups").select {}.decodeList<ChatGroup>()
+        return all.filter { it.id in myGroupIds }
     }
 
-    suspend fun savePreset(preset: NewTweakPreset) {
-        supabase.from("tweak_presets").insert(preset)
+    suspend fun listMembers(groupId: String): List<GroupMember> =
+        supabase.from("group_members")
+            .select { filter { eq("group_id", groupId) } }
+            .decodeList<GroupMember>()
+
+    suspend fun listMessages(groupId: String): List<Message> =
+        supabase.from("messages")
+            .select {
+                filter { eq("group_id", groupId) }
+                order("created_at", Order.ASCENDING)
+            }
+            .decodeList<Message>()
+
+    suspend fun sendMessage(groupId: String, body: String) {
+        val uid = getCurrentUserId() ?: error("Sesi habis, silakan login ulang")
+        supabase.from("messages").insert(NewMessage(group_id = groupId, sender_id = uid, body = body))
     }
 
-    suspend fun deletePreset(presetId: Long) {
-        supabase.from("tweak_presets").delete {
-            filter { eq("id", presetId) }
+    /** Cari DM dengan pengguna lain, buat kalau belum ada. Mengembalikan group id. */
+    suspend fun getOrCreateDm(otherUserId: String): String {
+        val uid = getCurrentUserId() ?: error("Sesi habis, silakan login ulang")
+        val mine = listMyGroups().filter { it.type == "dm" }
+        for (g in mine) {
+            val members = listMembers(g.id)
+            if (members.any { it.user_id == otherUserId }) return g.id
         }
+        val created = supabase.from("chat_groups")
+            .insert(NewChatGroup(type = "dm", owner_id = uid)) { select() }
+            .decodeSingle<ChatGroup>()
+        supabase.from("group_members").insert(NewGroupMember(created.id, uid))
+        supabase.from("group_members").insert(NewGroupMember(created.id, otherUserId))
+        return created.id
+    }
+
+    /** Buat grup baru dengan anggota terpilih (uid pembuat sudah otomatis masuk). */
+    suspend fun createGroup(name: String, memberUserIds: List<String>): String {
+        val uid = getCurrentUserId() ?: error("Sesi habis, silakan login ulang")
+        val created = supabase.from("chat_groups")
+            .insert(NewChatGroup(name = name, type = "group", owner_id = uid)) { select() }
+            .decodeSingle<ChatGroup>()
+        supabase.from("group_members").insert(NewGroupMember(created.id, uid))
+        memberUserIds.distinct().forEach { memberId ->
+            if (memberId != uid) {
+                supabase.from("group_members").insert(NewGroupMember(created.id, memberId))
+            }
+        }
+        return created.id
     }
 }

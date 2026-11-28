@@ -1,19 +1,15 @@
-# YM Tweaker Retro
+# YM Messenger Retro
 
-Aplikasi Android (Kotlin + Jetpack Compose) bertema retro Yahoo! Messenger untuk menyimpan dan mengelola *tweak preset*. Akun pengguna dan data preset disimpan lewat Supabase.
+Aplikasi Android (Kotlin + Jetpack Compose) bertema retro Yahoo! Messenger untuk **chat 1 lawan 1 dan grup**. Akun pengguna serta percakapan/pesan disimpan lewat Supabase.
 
-> Catatan: aplikasi ini hanya mengelola preset konfigurasi. Belum ada koneksi ke protokol Yahoo! Messenger yang asli.
+> Catatan: aplikasi ini tidak terhubung ke protokol Yahoo! Messenger yang asli; nama "YM" hanya tema retro.
 
 ## Fitur
 
 - **Autentikasi** — daftar, masuk, dan keluar dengan **username + password** lewat Supabase Auth (tanpa email atau nomor HP di layar).
-- **Kelola preset** — daftar preset milik sendiri, tambah baru, dan hapus.
-- **Isi preset** — nama, deskripsi, sakelar konfigurasi, dan flag publik.
-- **Sakelar konfigurasi**
-  - Hapus Iklan (`removeAds`)
-  - Multi Akun (`multiAccount`)
-  - Tab Chat (`tabChat`)
-  - Nonaktif Animasi Login (`disableAnimation`)
+- **Chat pribadi (DM)** — lihat daftar pengguna lain, ketuk untuk membuka percakapan 1 lawan 1.
+- **Grup** — buat grup, beri nama, dan undang pengguna lain sebagai anggota.
+- **Pesan** — kirim dan baca pesan dalam percakapan; daftar pesan dimuat ulang secara berkala (polling) agar pesan baru tampil.
 - Tampilan Compose dengan tema ungu retro dan layar splash.
 
 ## Tech stack
@@ -27,13 +23,12 @@ Aplikasi Android (Kotlin + Jetpack Compose) bertema retro Yahoo! Messenger untuk
 
 ```
 app/src/main/java/com/ymtweaker/retro/
-├── MainActivity.kt    # UI: splash, login, dashboard, form preset
+├── MainActivity.kt    # UI: splash, login, daftar chat/pengguna, ruang chat, buat grup
 ├── SupabaseClient.kt  # Inisialisasi klien Supabase (URL & key)
-├── SupabaseRepo.kt    # Auth + operasi preset
-└── Models.kt          # Profile, TweakConfig, TweakPreset, NewTweakPreset
+├── SupabaseRepo.kt    # Auth, profil, percakapan, anggota, dan pesan
+└── Models.kt          # Profile, ChatGroup, GroupMember, Message
 
 supabase/
-├── README.md
 └── migrations/        # Skema tabel + RLS
 ```
 
@@ -41,8 +36,8 @@ supabase/
 
 1. Buat proyek di [Supabase](https://supabase.com/dashboard).
 2. Buka **SQL Editor**, jalankan isi file
-   `supabase/migrations/20261128000000_init_tweak_presets.sql`.
-3. Buka **Authentication → Providers → Email**, matikan **Confirm email**.
+   `supabase/migrations/20261128000100_init_chat.sql`.
+3. Buka **Authentication → Sign In / Providers → Email**, matikan **Confirm email**.
    Akun memakai email buatan `username@ymtweaker.local`, jadi email konfirmasi
    tidak akan pernah terkirim.
 4. Di **Settings → API Keys**, salin **Project URL** dan **Publishable key**
@@ -54,7 +49,7 @@ const val SUPABASE_ANON_KEY = "sb_publishable_..."
 ```
 
 5. Pastikan **Row Level Security (RLS)** tetap aktif — policy di migrasi membatasi
-   tiap user hanya pada data miliknya sendiri.
+   pengguna hanya pada percakapan dan pesan di mana ia menjadi anggota.
 
 **Aturan username:** 3–20 karakter, huruf kecil, angka, titik, atau `_`
 (contoh: `andi09`). **Password minimal 6 karakter.** Email tidak diminta dari
@@ -76,4 +71,4 @@ pengguna; hanya dibuat secara internal.
 
 - URL dan publishable key sudah diisi di `SupabaseClient.kt`.
 - Login memakai username + password; email hanya bersifat internal/buatan.
-- Migrasi SQL dan langkah matikan Confirm email masih perlu dijalankan di dashboard Supabase.
+- Migrasi SQL chat dan langkah matikan Confirm email masih perlu dijalankan di dashboard Supabase.

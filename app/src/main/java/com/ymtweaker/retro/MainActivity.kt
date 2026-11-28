@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,12 +17,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.*
+import androidx.compose.material.Button
+import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.Card
+import androidx.compose.material.Checkbox
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.FloatingActionButton
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.Scaffold
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
+import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +68,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun YMTweakerTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colors = lightColors(
+        colors = MaterialTheme.colors.copy(
             primary = YmPurple,
             background = YmLightGray,
             surface = Color.White
@@ -64,7 +77,7 @@ fun YMTweakerTheme(content: @Composable () -> Unit) {
     )
 }
 
-enum class Screen { SPLASH, LOGIN, DASHBOARD, ADD_PRESET }
+enum class Screen { SPLASH, LOGIN, HOME, CHAT, NEW_GROUP }
 
 @Composable
 fun AppNavigator(repo: YMRepository) {
@@ -72,7 +85,7 @@ fun AppNavigator(repo: YMRepository) {
     var loggedIn by remember { mutableStateOf(false) }
     var sessionKnown by remember { mutableStateOf(false) }
     var splashDone by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var activeGroupId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         repo.sessionFlow.collect {
@@ -84,33 +97,42 @@ fun AppNavigator(repo: YMRepository) {
         delay(1000)
         splashDone = true
     }
-    // Keluar dari splash hanya setelah status sesi diketahui dan splash selesai.
     LaunchedEffect(splashDone, sessionKnown, loggedIn) {
         if (currentScreen == Screen.SPLASH && splashDone && sessionKnown) {
-            currentScreen = if (loggedIn) Screen.DASHBOARD else Screen.LOGIN
+            currentScreen = if (loggedIn) Screen.HOME else Screen.LOGIN
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+    Scaffold { padding ->
         when (currentScreen) {
             Screen.SPLASH -> SplashScreen()
             Screen.LOGIN -> LoginScreen(
                 repo = repo,
-                onSuccess = { currentScreen = Screen.DASHBOARD }
+                onSuccess = { currentScreen = Screen.HOME }
             )
-            Screen.DASHBOARD -> DashboardScreen(
+            Screen.HOME -> HomeScreen(
                 repo = repo,
-                goAddPreset = { currentScreen = Screen.ADD_PRESET },
-                logout = {
-                    scope.launch {
-                        runCatching { repo.signOut() }
-                        currentScreen = Screen.LOGIN
-                    }
+                openChat = { groupId ->
+                    activeGroupId = groupId
+                    currentScreen = Screen.CHAT
+                },
+                openNewGroup = { currentScreen = Screen.NEW_GROUP }
+            )
+            Screen.CHAT -> {
+                val gid = activeGroupId
+                if (gid != null) {
+                    ChatRoomScreen(
+                        repo = repo,
+                        groupId = gid,
+                        onBack = { currentScreen = Screen.HOME }
+                    )
+                } else {
+                    currentScreen = Screen.HOME
                 }
-            )
-            Screen.ADD_PRESET -> AddPresetScreen(
+            }
+            Screen.NEW_GROUP -> NewGroupScreen(
                 repo = repo,
-                onBack = { currentScreen = Screen.DASHBOARD }
+                onBack = { currentScreen = Screen.HOME }
             )
         }
     }
@@ -119,24 +141,19 @@ fun AppNavigator(repo: YMRepository) {
 @Composable
 fun SplashScreen() {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(YmDarkGray),
+        modifier = Modifier.fillMaxSize().background(YmDarkGray),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "Yahoo! Messenger",
-                color = Color.White,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Yahoo! Messenger", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text("Tweaker Retro", color = YmPurple, fontSize = 22.sp)
             Spacer(modifier = Modifier.height(24.dp))
             CircularProgressIndicator(color = YmPurple)
         }
     }
 }
+
+// ----------------------------- Login -----------------------------
 
 @Composable
 fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
@@ -237,25 +254,35 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
     }
 }
 
+// ----------------------------- Home -----------------------------
+
 @Composable
-fun DashboardScreen(
+fun HomeScreen(
     repo: YMRepository,
-    goAddPreset: () -> Unit,
-    logout: () -> Unit
+    openChat: (String) -> Unit,
+    openNewGroup: () -> Unit
 ) {
-    var presetList by remember { mutableStateOf<List<TweakPreset>>(emptyList()) }
+    var tab by remember { mutableStateOf(0) }
+    var users by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    var groups by remember { mutableStateOf<List<ChatGroup>>(emptyList()) }
+    var membersByGroup by remember { mutableStateOf<Map<String, List<GroupMember>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val selfId = repo.getCurrentUserId()
 
     fun reload() {
         scope.launch {
             loading = true
             err = ""
             try {
-                presetList = repo.fetchPresets()
+                users = repo.listUsers()
+                groups = repo.listMyGroups()
+                val map = mutableMapOf<String, List<GroupMember>>()
+                groups.forEach { g -> map[g.id] = repo.listMembers(g.id) }
+                membersByGroup = map
             } catch (ex: Exception) {
-                err = ex.message ?: "Gagal memuat preset"
+                err = ex.message ?: "Gagal memuat"
             } finally {
                 loading = false
             }
@@ -264,25 +291,35 @@ fun DashboardScreen(
 
     LaunchedEffect(Unit) { reload() }
 
+    val usernameOf: (String) -> String = { id ->
+        users.firstOrNull { it.id == id }?.let { it.display_name ?: it.username } ?: "Pengguna"
+    }
+
+    fun groupTitle(group: ChatGroup): String {
+        if (group.type == "group") return group.name ?: "Grup"
+        val others = membersByGroup[group.id]?.map { it.user_id }?.filter { it != selfId }.orEmpty()
+        return others.firstOrNull()?.let { usernameOf(it) } ?: "Chat"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("YM Tweaker", color = Color.White) },
+                title = { Text("YM Messenger", color = Color.White) },
                 backgroundColor = YmPurple,
                 actions = {
-                    IconButton(onClick = logout) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "Keluar",
-                            tint = Color.White
-                        )
+                    IconButton(onClick = {
+                        scope.launch { runCatching { repo.signOut() } }
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Keluar", tint = Color.White)
                     }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = goAddPreset, backgroundColor = YmPurple) {
-                Icon(Icons.Default.Add, contentDescription = "Tambah preset", tint = Color.White)
+            if (tab == 1) {
+                FloatingActionButton(onClick = openNewGroup, backgroundColor = YmPurple) {
+                    Icon(Icons.Default.Add, contentDescription = "Buat grup", tint = Color.White)
+                }
             }
         }
     ) { padding ->
@@ -293,30 +330,175 @@ fun DashboardScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text("Daftar Preset Tersimpan", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Spacer(modifier = Modifier.height(10.dp))
-            if (err.isNotBlank()) {
-                Text(err, color = Color.Red)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { tab = 0 }) { Text("Pesan", fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal) }
+                TextButton(onClick = { tab = 1 }) { Text("Pengguna", fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal) }
             }
+            if (err.isNotBlank()) Text(err, color = Color.Red)
             if (loading) {
-                CircularProgressIndicator(color = YmPurple)
-            } else if (presetList.isEmpty()) {
-                Text("Belum ada preset, tekan + buat baru")
-            } else {
-                presetList.forEach { preset ->
-                    PresetCard(
-                        preset = preset,
-                        onDelete = {
-                            scope.launch {
-                                try {
-                                    preset.id?.let { repo.deletePreset(it) }
-                                } catch (ex: Exception) {
-                                    err = ex.message ?: "Gagal menghapus"
-                                }
-                                reload()
+                CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+            } else if (tab == 0) {
+                if (groups.isEmpty()) {
+                    Text("Belum ada percakapan. Buka tab Pengguna untuk mulai chat.")
+                } else {
+                    groups.forEach { group ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { openChat(group.id) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(groupTitle(group), fontWeight = FontWeight.Bold)
+                                Text(if (group.type == "group") "Grup" else "Chat pribadi", fontSize = 13.sp, color = Color.Gray)
                             }
                         }
-                    )
+                    }
+                }
+            } else {
+                val others = users.filter { it.id != selfId }
+                if (others.isEmpty()) Text("Belum ada pengguna lain.")
+                others.forEach { profile ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                scope.launch {
+                                    try {
+                                        val gid = repo.getOrCreateDm(profile.id)
+                                        openChat(gid)
+                                    } catch (ex: Exception) {
+                                        err = ex.message ?: "Gagal membuka chat"
+                                    }
+                                }
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(profile.display_name ?: profile.username, fontWeight = FontWeight.Bold)
+                            Text("@${profile.username}", fontSize = 13.sp, color = Color.Gray)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------- Chat room -----------------------------
+
+@Composable
+fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
+    var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
+    var users by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    var members by remember { mutableStateOf<List<GroupMember>>(emptyList()) }
+    var group by remember { mutableStateOf<ChatGroup?>(null) }
+    var draft by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var err by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val selfId = repo.getCurrentUserId()
+
+    suspend fun reloadMessages() {
+        messages = repo.listMessages(groupId)
+    }
+
+    LaunchedEffect(groupId) {
+        try {
+            users = repo.listUsers()
+            members = repo.listMembers(groupId)
+            group = repo.listMyGroups().firstOrNull { it.id == groupId }
+            reloadMessages()
+        } catch (ex: Exception) {
+            err = ex.message ?: "Gagal memuat chat"
+        } finally {
+            loading = false
+        }
+        // Polling ringan supaya pesan masuk muncul tanpa reload manual.
+        while (true) {
+            delay(3000)
+            runCatching { reloadMessages() }
+        }
+    }
+
+    val usernameOf: (String) -> String = { id ->
+        users.firstOrNull { it.id == id }?.let { it.display_name ?: it.username } ?: "Pengguna"
+    }
+
+    val title = when {
+        group?.type == "group" -> group?.name ?: "Grup"
+        else -> members.map { it.user_id }.filter { it != selfId }.firstOrNull()?.let { usernameOf(it) } ?: "Chat"
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, color = Color.White) },
+                backgroundColor = YmPurple,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+                } else if (messages.isEmpty()) {
+                    Text("Belum ada pesan. Kirim sapaan pertama!", color = Color.Gray)
+                } else {
+                    messages.forEach { msg ->
+                        val mine = msg.sender_id == selfId
+                        MessageBubble(
+                            body = msg.body,
+                            mine = mine,
+                            senderName = if (!mine && group?.type == "group") usernameOf(msg.sender_id) else null
+                        )
+                    }
+                }
+                if (err.isNotBlank()) Text(err, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("Pesan") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = false
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        val text = draft.trim()
+                        if (text.isEmpty()) return@IconButton
+                        scope.launch {
+                            try {
+                                repo.sendMessage(groupId, text)
+                                draft = ""
+                                runCatching { reloadMessages() }
+                            } catch (ex: Exception) {
+                                err = ex.message ?: "Gagal mengirim"
+                            }
+                        }
+                    }
+                ) {
+                    Icon(Icons.Default.Send, contentDescription = "Kirim", tint = YmPurple)
                 }
             }
         }
@@ -324,75 +506,61 @@ fun DashboardScreen(
 }
 
 @Composable
-fun TweakSwitchItem(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Card(
+fun MessageBubble(body: String, mine: Boolean, senderName: String?) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        backgroundColor = YmBgCard,
-        shape = RoundedCornerShape(10.dp)
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label)
-            Switch(checked = value, onCheckedChange = onChange)
-        }
-    }
-}
-
-@Composable
-fun PresetCard(preset: TweakPreset, onDelete: () -> Unit) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        elevation = 2.dp,
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(preset.name, fontWeight = FontWeight.Bold)
-                Text(preset.description ?: "", fontSize = 14.sp, color = Color.Gray)
+        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            if (senderName != null) {
+                Text(senderName, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color.Red)
+            Card(
+                backgroundColor = if (mine) YmPurple else YmBgCard,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    body,
+                    color = if (mine) Color.White else YmTextDark,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
             }
         }
     }
 }
 
+// ----------------------------- New group -----------------------------
+
 @Composable
-fun AddPresetScreen(repo: YMRepository, onBack: () -> Unit) {
+fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    var desc by remember { mutableStateOf("") }
-    var removeAds by remember { mutableStateOf(true) }
-    var multiAcc by remember { mutableStateOf(false) }
-    var tabChat by remember { mutableStateOf(false) }
-    var disableAnim by remember { mutableStateOf(false) }
-    var isPublic by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
+    var users by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val selfId = repo.getCurrentUserId()
+
+    LaunchedEffect(Unit) {
+        try {
+            users = repo.listUsers().filter { it.id != selfId }
+        } catch (ex: Exception) {
+            err = ex.message ?: "Gagal memuat pengguna"
+        } finally {
+            loading = false
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Buat Preset Baru", color = Color.White) },
+                title = { Text("Buat Grup", color = Color.White) },
                 backgroundColor = YmPurple,
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("Kembali", color = Color.White)
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
                     }
                 }
             )
@@ -408,72 +576,62 @@ fun AddPresetScreen(repo: YMRepository, onBack: () -> Unit) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nama Preset") },
+                label = { Text("Nama grup") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedTextField(
-                value = desc,
-                onValueChange = { desc = it },
-                label = { Text("Deskripsi") },
-                modifier = Modifier.fillMaxWidth()
-            )
             Spacer(modifier = Modifier.height(16.dp))
-            TweakSwitchItem("Hapus Iklan", removeAds) { removeAds = it }
-            TweakSwitchItem("Multi Akun", multiAcc) { multiAcc = it }
-            TweakSwitchItem("Tab Chat", tabChat) { tabChat = it }
-            TweakSwitchItem("Nonaktif Animasi Login", disableAnim) { disableAnim = it }
-            TweakSwitchItem("Publik", isPublic) { isPublic = it }
-
-            if (err.isNotBlank()) {
-                Text(err, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+            Text("Pilih anggota", fontWeight = FontWeight.Bold)
+            if (loading) {
+                CircularProgressIndicator(color = YmPurple, modifier = Modifier.padding(top = 16.dp))
+            } else if (users.isEmpty()) {
+                Text("Tidak ada pengguna lain yang bisa diundang.", color = Color.Gray)
+            } else {
+                users.forEach { profile ->
+                    val checked = selected.contains(profile.id)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selected = if (checked) selected - profile.id else selected + profile.id
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = {
+                                selected = if (it) selected + profile.id else selected - profile.id
+                            }
+                        )
+                        Column {
+                            Text(profile.display_name ?: profile.username)
+                            Text("@${profile.username}", fontSize = 13.sp, color = Color.Gray)
+                        }
+                    }
+                }
             }
+            if (err.isNotBlank()) Text(err, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
             Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = {
                     if (name.isBlank()) {
-                        err = "Nama preset wajib diisi"
+                        err = "Nama grup wajib diisi"
                         return@Button
                     }
-                    loading = true
-                    err = ""
                     scope.launch {
                         try {
-                            val uid = repo.getCurrentUserId()
-                            if (uid == null) {
-                                err = "Sesi habis, silakan login ulang"
-                                return@launch
-                            }
-                            repo.savePreset(
-                                NewTweakPreset(
-                                    user_id = uid,
-                                    name = name.trim(),
-                                    description = desc.ifBlank { null },
-                                    config = TweakConfig(
-                                        removeAds = removeAds,
-                                        multiAccount = multiAcc,
-                                        tabChat = tabChat,
-                                        disableAnimation = disableAnim
-                                    ),
-                                    is_public = isPublic
-                                )
-                            )
+                            repo.createGroup(name.trim(), selected.toList())
                             onBack()
                         } catch (ex: Exception) {
-                            err = ex.message ?: "Gagal menyimpan"
-                        } finally {
-                            loading = false
+                            err = ex.message ?: "Gagal membuat grup"
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(backgroundColor = YmPurple),
-                enabled = !loading
+                colors = ButtonDefaults.buttonColors(backgroundColor = YmPurple)
             ) {
-                Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Simpan Preset", color = Color.White)
+                Text("Buat Grup", color = Color.White)
             }
         }
     }

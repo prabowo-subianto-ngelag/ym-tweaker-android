@@ -2,39 +2,59 @@ package com.ymtweaker.retro
 
 import kotlinx.serialization.Serializable
 
-@Serializable
-data class TweakConfig(
-    val removeAds: Boolean,
-    val multiAccount: Boolean,
-    val tabChat: Boolean,
-    val disableAnimation: Boolean
-)
-
-/** Dipakai untuk membaca baris dari tabel. */
-@Serializable
-data class TweakPreset(
-    val id: Long? = null,
-    val user_id: String,
-    val name: String,
-    val description: String? = null,
-    val config: TweakConfig,
-    val is_public: Boolean = false
-)
-
-/** Dipakai untuk insert: tanpa id supaya kolom identity terisi otomatis. */
-@Serializable
-data class NewTweakPreset(
-    val user_id: String,
-    val name: String,
-    val description: String? = null,
-    val config: TweakConfig,
-    val is_public: Boolean = false
-)
-
 /** Profil akun: 1 baris per user Supabase, disimpan berdasarkan username. */
 @Serializable
 data class Profile(
     val id: String,
     val username: String,
     val display_name: String? = null
+)
+
+/** Percakapan: bisa DM (type "dm") atau grup (type "group"). */
+@Serializable
+data class ChatGroup(
+    val id: String,
+    val name: String? = null,
+    val type: String,
+    val owner_id: String? = null,
+    val created_at: String? = null
+)
+
+/** Data untuk membuat percakapan baru (tanpa id/waktu yang diisi DB). */
+@Serializable
+data class NewChatGroup(
+    val name: String? = null,
+    val type: String,
+    val owner_id: String
+)
+
+/** Keanggotaan grup/DM. */
+@Serializable
+data class GroupMember(
+    val group_id: String,
+    val user_id: String,
+    val joined_at: String? = null
+)
+
+@Serializable
+data class NewGroupMember(
+    val group_id: String,
+    val user_id: String
+)
+
+/** Pesan di dalam sebuah percakapan. */
+@Serializable
+data class Message(
+    val id: Long? = null,
+    val group_id: String,
+    val sender_id: String,
+    val body: String,
+    val created_at: String? = null
+)
+
+@Serializable
+data class NewMessage(
+    val group_id: String,
+    val sender_id: String,
+    val body: String
 )
