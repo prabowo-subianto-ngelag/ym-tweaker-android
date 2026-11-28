@@ -203,8 +203,8 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
                             err = "Username tidak valid (huruf kecil, angka, titik, _; 3–20 karakter)"
                             return@launch
                         }
-                        if (pass.length < 4) {
-                            err = "Password minimal 4 karakter"
+                        if (pass.length < 6) {
+                            err = "Password minimal 6 karakter"
                             return@launch
                         }
                         if (isRegister) {

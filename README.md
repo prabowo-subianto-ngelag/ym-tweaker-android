@@ -57,7 +57,8 @@ const val SUPABASE_ANON_KEY = "sb_publishable_..."
    tiap user hanya pada data miliknya sendiri.
 
 **Aturan username:** 3–20 karakter, huruf kecil, angka, titik, atau `_`
-(contoh: `andi09`). Email tidak diminta dari pengguna; hanya dibuat secara internal.
+(contoh: `andi09`). **Password minimal 6 karakter.** Email tidak diminta dari
+pengguna; hanya dibuat secara internal.
 
 ## Build
 
