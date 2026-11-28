@@ -3,6 +3,12 @@ package com.ymtweaker.retro
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -200,12 +206,22 @@ private fun YmAvatar(
             )
         }
         if (online) {
+            val transition = rememberInfiniteTransition(label = "presence")
+            val alpha by transition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(900, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "presenceAlpha"
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(11.dp)
                     .clip(CircleShape)
-                    .background(YmOnline)
+                    .background(YmOnline.copy(alpha = alpha))
                     .border(1.5.dp, YmPanel, CircleShape)
             )
         }
