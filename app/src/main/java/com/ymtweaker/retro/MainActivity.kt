@@ -281,6 +281,7 @@ fun HomeScreen(
     var membersByGroup by remember { mutableStateOf<Map<String, List<GroupMember>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val selfId = repo.getCurrentUserId()
 
@@ -377,8 +378,25 @@ fun HomeScreen(
                     }
                 }
             } else {
-                val others = users.filter { it.id != selfId }
-                if (others.isEmpty()) Text("Belum ada pengguna lain.")
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Cari username") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val q = query.trim().lowercase()
+                val others = users.filter {
+                    it.id != selfId && (
+                        q.isEmpty() ||
+                            it.username.lowercase().contains(q) ||
+                            (it.display_name?.lowercase()?.contains(q) == true)
+                        )
+                }
+                if (others.isEmpty()) {
+                    Text(if (q.isEmpty()) "Belum ada pengguna lain." else "Tidak ada hasil untuk \"$query\".")
+                }
                 others.forEach { profile ->
                     Row(
                         modifier = Modifier
