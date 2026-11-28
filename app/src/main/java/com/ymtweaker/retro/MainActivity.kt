@@ -34,7 +34,7 @@ import androidx.compose.material.TextButton
 import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.runtime.*
@@ -339,7 +339,7 @@ fun HomeScreen(
         floatingActionButton = {
             if (tab == 1) {
                 FloatingActionButton(onClick = openNewGroup, backgroundColor = YmPurple) {
-                    Icon(Icons.Default.Add, contentDescription = "Buat grup", tint = Color.White)
+                    Icon(Icons.Default.Group, contentDescription = "Buat grup", tint = Color.White)
                 }
             }
         }
