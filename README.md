@@ -18,9 +18,9 @@ Aplikasi Android (Kotlin + Jetpack Compose) bertema retro Yahoo! Messenger untuk
 
 ## Tech stack
 
-- Android `minSdk 24`, `targetSdk`/`compileSdk 34`
-- Kotlin 1.9.24, Jetpack Compose BOM 2024.06.00
-- Supabase `auth-kt` & `postgrest-kt` 2.6.0
+- Android `minSdk 26`, `targetSdk`/`compileSdk 34`
+- Kotlin 2.0.20, Compose compiler plugin, BOM 2024.06.00
+- Supabase `gotrue-kt` (Auth) & `postgrest-kt` 2.6.0
 - Ktor client OkHttp, kotlinx.serialization, coroutines Android
 
 ## Struktur proyek
