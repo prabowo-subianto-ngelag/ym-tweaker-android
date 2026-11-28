@@ -54,6 +54,18 @@ val YmLightGray = Color(0xFFE6E6E6)
 val YmBgCard = Color(0xFFF3F3F8)
 val YmTextDark = Color(0xFF1A1A1A)
 
+/** Ubah exception teknis (yang memuat URL, token, header) jadi pesan singkat yang aman. */
+private fun friendlyError(ex: Throwable): String {
+    val m = ex.message?.lowercase() ?: ""
+    return when {
+        m.contains("404") -> "Tabel chat belum dibuat di Supabase. Jalankan migrasi SQL dulu."
+        m.contains("401") || m.contains("403") -> "Tidak diizinkan atau sesi habis. Coba login ulang."
+        m.contains("invalid login") || m.contains("invalid credentials") -> "Username atau password salah."
+        m.contains("network") || m.contains("connect") || m.contains("timeout") || m.contains("unknownhost") -> "Tidak bisa terhubung ke server. Cek koneksi internet."
+        else -> "Terjadi kesalahan. Coba lagi."
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private val repo = YMRepository()
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -237,7 +249,7 @@ fun LoginScreen(repo: YMRepository, onSuccess: () -> Unit) {
                             onSuccess()
                         }
                     } catch (ex: Exception) {
-                        err = ex.message ?: "Gagal"
+                        err = friendlyError(ex)
                     } finally {
                         loading = false
                     }
@@ -278,12 +290,19 @@ fun HomeScreen(
             err = ""
             try {
                 users = repo.listUsers()
+            } catch (ex: Exception) {
+                users = emptyList()
+                err = friendlyError(ex)
+            }
+            try {
                 groups = repo.listMyGroups()
                 val map = mutableMapOf<String, List<GroupMember>>()
                 groups.forEach { g -> map[g.id] = repo.listMembers(g.id) }
                 membersByGroup = map
             } catch (ex: Exception) {
-                err = ex.message ?: "Gagal memuat"
+                groups = emptyList()
+                membersByGroup = emptyMap()
+                err = friendlyError(ex)
             } finally {
                 loading = false
             }
@@ -370,7 +389,7 @@ fun HomeScreen(
                                         val gid = repo.getOrCreateDm(profile.id)
                                         openChat(gid)
                                     } catch (ex: Exception) {
-                                        err = ex.message ?: "Gagal membuka chat"
+                                        err = friendlyError(ex)
                                     }
                                 }
                             }
@@ -413,7 +432,7 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
             group = repo.listMyGroups().firstOrNull { it.id == groupId }
             reloadMessages()
         } catch (ex: Exception) {
-            err = ex.message ?: "Gagal memuat chat"
+            err = friendlyError(ex)
         } finally {
             loading = false
         }
@@ -494,7 +513,7 @@ fun ChatRoomScreen(repo: YMRepository, groupId: String, onBack: () -> Unit) {
                                 draft = ""
                                 runCatching { reloadMessages() }
                             } catch (ex: Exception) {
-                                err = ex.message ?: "Gagal mengirim"
+                                err = friendlyError(ex)
                             }
                         }
                     }
@@ -548,7 +567,7 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
         try {
             users = repo.listUsers().filter { it.id != selfId }
         } catch (ex: Exception) {
-            err = ex.message ?: "Gagal memuat pengguna"
+            err = friendlyError(ex)
         } finally {
             loading = false
         }
@@ -625,7 +644,7 @@ fun NewGroupScreen(repo: YMRepository, onBack: () -> Unit) {
                             repo.createGroup(name.trim(), selected.toList())
                             onBack()
                         } catch (ex: Exception) {
-                            err = ex.message ?: "Gagal membuat grup"
+                            err = friendlyError(ex)
                         }
                     }
                 },
